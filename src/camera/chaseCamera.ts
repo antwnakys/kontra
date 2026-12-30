@@ -1,4 +1,4 @@
-import { MathUtils, PerspectiveCamera, Vector3, type Quaternion } from 'three';
+import { MathUtils, type PerspectiveCamera, Vector3, type Quaternion } from 'three';
 
 const DISTANCE = 5.9;
 const HEIGHT = 2.3;
@@ -25,7 +25,6 @@ export interface ChaseTarget {
 
 /** Follows behind the car, a little late, and swings out so you see it slide. */
 export class ChaseCamera {
-  readonly camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 600);
   private yaw: number | null = null;
   private slide = 0;
   private boost = 0;
@@ -33,10 +32,7 @@ export class ChaseCamera {
   private readonly forward = new Vector3();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  setAspect(aspect: number): void {
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
-  }
+  constructor(private readonly camera: PerspectiveCamera) {}
 
   /** Jumps straight behind the car on the next update. */
   snap(): void {

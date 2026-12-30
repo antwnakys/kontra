@@ -12,8 +12,9 @@ export interface HudState {
 }
 
 export interface HudActions {
-  toggleMute: () => boolean;
+  toggleMute: () => void;
   openCredits: () => void;
+  openSettings: () => void;
 }
 
 const numbers = new Intl.NumberFormat('el-GR');
@@ -53,15 +54,29 @@ export class Hud {
     this.mute.addEventListener('click', () => {
       // Otherwise Space would press the button again while driving.
       this.mute.blur();
-      this.showMuted(actions.toggleMute());
+      actions.toggleMute();
     });
-    const credits = element('button', '', strings.credits.button);
-    credits.addEventListener('click', () => {
-      credits.blur();
-      actions.openCredits();
-    });
+    const createButton = (label: string, action: () => void) => {
+      const button = element('button', '', label);
+      button.addEventListener('click', () => {
+        button.blur();
+        action();
+      });
+      return button;
+    };
     const buttons = element('nav', 'buttons');
-    buttons.append(this.mute, credits);
+    buttons.append(
+      this.mute,
+      createButton(strings.settings.title, actions.openSettings),
+      createButton(strings.credits.button, actions.openCredits),
+    );
+
+    // The map's license asks for this to be visible.
+    const mapCredit = element('a', 'map-credit', strings.mapCredit) as HTMLAnchorElement;
+    mapCredit.href = 'https://www.openstreetmap.org/copyright';
+    mapCredit.target = '_blank';
+    mapCredit.rel = 'noopener';
+    this.root.append(mapCredit);
 
     // Shown by CSS instead of the key list on devices without a mouse.
     const notice = element('p', 'touch-notice', strings.keyboardNeeded);

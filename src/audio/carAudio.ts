@@ -1,6 +1,5 @@
 import { Gearbox } from './gearbox';
 
-const MUTE_KEY = 'kontra.muted';
 const VOLUME = 0.55;
 
 export interface CarSoundState {
@@ -14,6 +13,7 @@ export interface CarSoundState {
 interface Voices {
   context: AudioContext;
   master: GainNode;
+  noise: AudioBuffer;
   engineOscillators: { node: OscillatorNode; ratio: number }[];
   engineFilter: BiquadFilterNode;
   engineGain: GainNode;
@@ -25,11 +25,10 @@ interface Voices {
 
 /** All car sounds, generated live. There are no sound files. */
 export class CarAudio {
-  muted = readMuted();
   private readonly gearbox = new Gearbox();
   private voices: Voices | null = null;
 
-  constructor(target: Window) {
+  constructor(target: Window, private muted: boolean) {
     // Browsers only allow sound after the player has pressed something.
     const start = () => {
       this.voices ??= createVoices(this.muted ? 0 : VOLUME);
@@ -46,13 +45,28 @@ export class CarAudio {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    try {
-      localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
-    } catch {
-      // Private browsing may forbid storage; muting still works for this visit.
-    }
     if (this.voices) glide(this.voices, this.voices.master.gain, this.muted ? 0 : VOLUME);
     return this.muted;
+  }
+
+  /** A bang; strength from 0 to 1. */
+  crash(strength: number): void {
+    const { voices } = this;
+    if (!voices || strength <= 0) return;
+    const { context, noise, master } = voices;
+    const now = context.currentTime;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900 + strength * 3500, now);
+    filter.frequency.exponentialRampToValueAtTime(120, now + 0.35);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(strength * 0.9, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25 + strength * 0.4);
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.connect(filter).connect(gain).connect(master);
+    source.start(now, Math.random());
+    source.stop(now + 0.8);
   }
 
   update({ speed, throttle, skid, nitro }: CarSoundState, dt: number): void {
@@ -106,23 +120,24 @@ function createVoices(volume: number): Voices {
     return { node, ratio };
   });
 
-  const noise = context.createBufferSource();
-  noise.buffer = createNoise(context);
-  noise.loop = true;
-  noise.start();
+  const noise = createNoise(context);
+  const hiss = context.createBufferSource();
+  hiss.buffer = noise;
+  hiss.loop = true;
+  hiss.start();
   const createNoiseVoice = (type: BiquadFilterType, q: number) => {
     const filter = context.createBiquadFilter();
     filter.type = type;
     filter.Q.value = q;
     const gain = context.createGain();
     gain.gain.value = 0;
-    noise.connect(filter).connect(gain).connect(master);
+    hiss.connect(filter).connect(gain).connect(master);
     return { filter, gain };
   };
   const screech = createNoiseVoice('bandpass', 9);
   const nitro = createNoiseVoice('bandpass', 0.8);
   return {
-    context, master, engineOscillators, engineFilter, engineGain,
+    context, master, noise, engineOscillators, engineFilter, engineGain,
     screechFilter: screech.filter, screechGain: screech.gain,
     nitroFilter: nitro.filter, nitroGain: nitro.gain,
   };
@@ -138,12 +153,4 @@ function createNoise(context: AudioContext): AudioBuffer {
 /** Sudden jumps in sound values click, so always slide to the new value. */
 function glide({ context }: Voices, param: AudioParam, value: number, time = 0.04): void {
   param.setTargetAtTime(value, context.currentTime, time);
-}
-
-function readMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE_KEY) === '1';
-  } catch {
-    return false;
-  }
 }

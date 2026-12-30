@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { Dashboard } from './dashboard';
 import type { LightState } from './lights';
 import { addSurfaceParts, type SurfaceParts } from './surfaceParts';
 import { createTuningParts, type TuningParts } from './tuningParts';
@@ -32,6 +33,7 @@ export class CarModel {
   private readonly taillight: THREE.MeshStandardMaterial;
   private readonly surface: SurfaceParts;
   private readonly tuning: TuningParts;
+  private readonly dashboard: Dashboard;
 
   static async load(): Promise<CarModel> {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -61,6 +63,7 @@ export class CarModel {
       return { hub, rolling };
     });
 
+    this.dashboard = new Dashboard(requireMaterial(materials, 'dashboard'));
     this.tuning = createTuningParts();
     this.root.add(this.tuning.group);
     this.addHeadlightBeam();
@@ -86,13 +89,19 @@ export class CarModel {
     this.surface.rearLights.emissiveIntensity = lights.braking ? 4 : 0.35;
     this.surface.reverseLights.emissive.setScalar(lights.reversing ? 1.5 : 0);
     // Light on the road only makes sense while the car is close to the road.
-    const { underglow } = this.tuning;
-    underglow.visible = vehicle.wheels.some((wheel) => wheel.grounded);
+    const { underglow, contactShadow } = this.tuning;
+    underglow.visible = contactShadow.visible = vehicle.wheels.some((wheel) => wheel.grounded);
     underglow.position.y = lowest - vehicle.config.wheelRadius + 0.036;
+    contactShadow.position.y = underglow.position.y - 0.006;
+  }
+
+  /** Shows the real speed on the screen behind the steering wheel. */
+  setDashboard(speed: number): void {
+    this.dashboard.show(Math.round(speed * 3.6));
   }
 
   private addHeadlightBeam(): void {
-    const beam = new THREE.SpotLight(0xffeccc, 220, 60, 0.5, 0.7, 1.5);
+    const beam = new THREE.SpotLight(0xffeccc, 420, 75, 0.52, 0.75, 1.5);
     beam.position.set(0, 0.1, -2.2);
     beam.target.position.set(0, -1, -16);
     this.root.add(beam, beam.target);

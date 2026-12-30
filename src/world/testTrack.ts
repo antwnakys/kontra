@@ -1,6 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { SpawnPoint } from '../car/vehicle';
+import { paintTexture } from './textures';
+import type { GameWorld } from './world';
 import { OVAL, sampleOval, type OvalPoint } from './oval';
 
 const GROUND_HALF = { x: 110, z: 210 };
@@ -13,6 +15,21 @@ export const TRACK_SPAWN: SpawnPoint = {
   position: { x: OVAL.radius, y: 0.8, z: 60 },
   heading: 0,
 };
+
+export function createTrackWorld(): GameWorld {
+  return {
+    name: 'track',
+    spawn: TRACK_SPAWN,
+    bounds: [-GROUND_HALF.x, -GROUND_HALF.z, GROUND_HALF.x, GROUND_HALF.z],
+    roads: null,
+    lamps: sampleOval(LAMP_OFFSET, 32),
+    createColliders: createTrackColliders,
+    createVisuals(scene) {
+      createTrackVisuals(scene);
+      return null;
+    },
+  };
+}
 
 /** Collision shapes only, so tests can use them without a browser. */
 export function createTrackColliders(world: RAPIER.World): void {
@@ -149,34 +166,24 @@ function createLamps(): THREE.InstancedMesh[] {
 
 /** Grid lines on open asphalt make speed visible where there is no road. */
 function createGridTexture(): THREE.CanvasTexture {
-  const { canvas, context } = createCanvas(256);
-  context.fillStyle = '#1d212c';
-  context.fillRect(0, 0, 256, 256);
-  context.strokeStyle = '#343b4d';
-  context.lineWidth = 4;
-  context.strokeRect(0, 0, 256, 256);
-  const texture = new THREE.CanvasTexture(canvas);
+  const texture = paintTexture(256, 256, (context) => {
+    context.fillStyle = '#1d212c';
+    context.fillRect(0, 0, 256, 256);
+    context.strokeStyle = '#343b4d';
+    context.lineWidth = 4;
+    context.strokeRect(0, 0, 256, 256);
+  });
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(GROUND_HALF.x / 5, GROUND_HALF.z / 5);
-  texture.anisotropy = 8;
   return texture;
 }
 
 function createGlowTexture(): THREE.CanvasTexture {
-  const { canvas, context } = createCanvas(128);
-  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, '#ffffff');
-  gradient.addColorStop(1, '#000000');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
-}
-
-function createCanvas(size: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('2D canvas is not available');
-  return { canvas, context };
+  return paintTexture(128, 128, (context) => {
+    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, '#ffffff');
+    gradient.addColorStop(1, '#000000');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 128, 128);
+  });
 }

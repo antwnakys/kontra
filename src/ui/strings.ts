@@ -9,12 +9,22 @@ export const strings = {
   keyboardNeeded: 'Προς το παρόν χρειάζεσαι πληκτρολόγιο ή χειριστήριο για να οδηγήσεις.',
   startError:
     'Το παιχνίδι δεν μπόρεσε να ξεκινήσει. Έλεγξε τη σύνδεσή σου και ανανέωσε τη σελίδα, ή δοκίμασε άλλον browser με επιτάχυνση γραφικών (WebGL).',
+  close: 'Κλείσιμο',
+  settings: {
+    title: 'Ρυθμίσεις',
+    quality: 'Γραφικά',
+    qualities: { low: 'Χαμηλά', medium: 'Μεσαία', high: 'Υψηλά' },
+    world: 'Περιοχή',
+    worlds: { athens: 'Αθήνα, Σύνταγμα', track: 'Πίστα δοκιμών' },
+  },
+  mapCredit: '© Συνεισφέροντες του OpenStreetMap',
   controls: [
     ['W / S', 'Γκάζι / Φρένο και όπισθεν'],
     ['A / D', 'Τιμόνι'],
     ['Space', 'Χειρόφρενο'],
     ['Shift', 'Νίτρο (γεμίζει με ντριφτ)'],
-    ['R', 'Επιστροφή στην αφετηρία'],
+    ['C', 'Κάμερα: πίσω, μέσα, φωτογραφία'],
+    ['R', 'Επιστροφή στον δρόμο'],
     ['M', 'Ήχος'],
     ['F1', 'Ρυθμίσεις οδήγησης'],
   ],
@@ -28,8 +38,14 @@ export const strings = {
   credits: {
     button: 'Συντελεστές',
     title: 'Συντελεστές',
-    close: 'Κλείσιμο',
     entries: [
+      {
+        text: 'Ο χάρτης της Αθήνας φτιάχτηκε από δεδομένα © Συνεισφερόντων του OpenStreetMap, με άδεια ODbL 1.0, μέσω του Overture Maps.',
+        links: [
+          { label: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
+          { label: 'Overture Maps', url: 'https://overturemaps.org' },
+        ],
+      },
       {
         text: 'Το μοντέλο του αυτοκινήτου βασίζεται στο «Car Concept» του Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, με άδεια CC BY 4.0. Έχει τροποποιηθεί: χωρίς λογότυπα, με νέα χρώματα, θέσεις και εξαρτήματα.',
         links: [

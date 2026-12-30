@@ -136,6 +136,7 @@ button:hover {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+select:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -159,7 +160,7 @@ summary:focus-visible {
 }
 
 .debug-panel h2,
-.credits h2 {
+.dialog h2 {
   margin: 0 0 10px;
   font-size: 1rem;
 }
@@ -194,7 +195,7 @@ summary:focus-visible {
   accent-color: var(--accent);
 }
 
-.credits {
+.dialog {
   pointer-events: auto;
   max-width: 460px;
   padding: 24px;
@@ -206,11 +207,38 @@ summary:focus-visible {
   text-shadow: none;
 }
 
-.credits a {
+.dialog a {
   color: var(--accent);
 }
 
-.credits::backdrop {
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+select {
+  padding: 8px;
+  font: inherit;
+  color: var(--text);
+  background: #1b2338;
+  border: 1px solid #fff4;
+  border-radius: 4px;
+}
+
+.map-credit {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  translate: -50%;
+  pointer-events: auto;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.dialog::backdrop {
   background: #0009;
 }
 

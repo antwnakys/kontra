@@ -2,7 +2,7 @@
 
 A browser game about reckless co-op driving in a stylized, night-time Athens.
 
-**Status: milestone 2.** Drifting, nitro, sound and drift score on a flat test track.
+**Status: milestone 3.** Drifting, nitro and score in the real streets around Syntagma.
 
 Play: <https://antwnakys.github.io/kontra/> (works after the first deployment, see below)
 
@@ -14,7 +14,8 @@ Play: <https://antwnakys.github.io/kontra/> (works after the first deployment, s
 | A / D or left / right | Left stick | Steer |
 | Space | A / Cross | Handbrake |
 | Shift | B / Circle or right bumper | Nitro (refills while drifting) |
-| R | Start | Back to the start |
+| R | Start | Back onto the road |
+| C | | Camera: behind, inside, photo mode (drag to look around) |
 | M | | Sound on / off |
 | F1 | | Handling sliders |
 
@@ -60,22 +61,40 @@ updates by itself when you save a file.
 ones on `main`. If you rename the repository, change `base` in `vite.config.ts`
 to match, otherwise the page will load blank.
 
+## The map
+
+`src/world/athens/map.json` is made from OpenStreetMap data by a Python script
+and committed, so nobody needs to run it to play. To refresh it:
+
+```bash
+pip install pyarrow shapely
+```
+
+```bash
+python scripts/fetch-map.py
+```
+
+It reads OpenStreetMap through Overture Maps, which offers the same data as
+plain files. Add `?map=track` to the address for the flat test track.
+
 ## How the code is organised
 
 | Folder | Job |
 | --- | --- |
-| `src/main.ts` | Starts everything and runs the game loop |
+| `src/main.ts` | Starts the game |
 | `src/physics/` | Rapier setup and the fixed time step |
 | `src/car/` | `config.ts` (handling numbers), `vehicle.ts` (forces), `drift.ts` (rear grip), `nitro.ts`, `model.ts` (looks), `lights.ts`, bolt-on parts |
-| `src/world/` | Test track, lighting and reflections |
-| `src/camera/` | Chase camera |
+| `src/game.ts` | Everything that exists while you drive |
+| `src/render/` | Tone mapping, bloom, quality levels |
+| `src/world/` | Athens (`athens/`), test track, sky, lighting, street furniture |
+| `src/camera/` | Chase, cockpit and photo camera |
 | `src/input/` | Keyboard and gamepad, smoothed into driver controls |
 | `src/effects/` | Tyre smoke and skid marks |
 | `src/audio/` | Engine, tyre and nitro sound, generated live |
 | `src/score/` | Drift score and combo |
 | `src/ui/` | Greek text, HUD, handling sliders, credits |
 | `public/models/` | The finished car model |
-| `scripts/` | Tool that prepares the car model |
+| `scripts/` | Tools that prepare the car model and the map |
 | `tests/` | Automatic checks |
 
 To change how the car feels, start with `src/car/config.ts`.

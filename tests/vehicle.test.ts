@@ -83,9 +83,9 @@ describe('vehicle', () => {
     expect(position().z).toBeGreaterThan(-180);
   });
 
-  it('returns to the start on reset', () => {
+  it('stands still after being put back at the start', () => {
     drive(2, { throttle: 1, steer: 1 });
-    car.reset();
+    car.placeAt(TRACK_SPAWN);
     expect(position().distanceTo(new Vector3().copy(TRACK_SPAWN.position))).toBeLessThan(0.001);
     expect(new Vector3().copy(car.body.linvel()).length()).toBe(0);
   });

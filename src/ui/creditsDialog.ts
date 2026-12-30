@@ -4,7 +4,7 @@ import { strings } from './strings';
 /** The car model's license requires naming its author where players can see it. */
 export function createCreditsDialog(parent: HTMLElement): HTMLDialogElement {
   const dialog = document.createElement('dialog');
-  dialog.className = 'credits';
+  dialog.className = 'dialog';
   dialog.append(element('h2', '', strings.credits.title));
   for (const { text, links } of strings.credits.entries) {
     const paragraph = element('p', '', text);
@@ -17,7 +17,7 @@ export function createCreditsDialog(parent: HTMLElement): HTMLDialogElement {
     }
     dialog.append(paragraph);
   }
-  const close = element('button', '', strings.credits.close);
+  const close = element('button', '', strings.close);
   close.addEventListener('click', () => dialog.close());
   dialog.append(close);
   parent.append(dialog);

@@ -5,6 +5,8 @@ export interface TuningParts {
   group: THREE.Group;
   /** Coloured glow on the road below the car. */
   underglow: THREE.Mesh;
+  /** Soft darkness where the car meets the road. */
+  contactShadow: THREE.Mesh;
 }
 
 const NEON_COLOR = 0x18d5ff;
@@ -31,8 +33,9 @@ export function createTuningParts(): TuningParts {
   addPlate(add);
 
   const underglow = createUnderglow();
-  group.add(underglow);
-  return { group, underglow };
+  const contactShadow = createContactShadow();
+  group.add(contactShadow, underglow);
+  return { group, underglow, contactShadow };
 }
 
 type Add = (geometry: THREE.BufferGeometry, material: THREE.Material) => THREE.Mesh;
@@ -141,6 +144,32 @@ function addPlate(add: Add): void {
   ).position.set(0, -0.4, 1.87);
 }
 
+function createContactShadow(): THREE.Mesh {
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3, 5.4).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 place;
+        void main() {
+          place = position.xz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec2 place;
+        void main() {
+          vec2 d = abs(place) - vec2(0.7, 1.75);
+          float distance = length(max(d, 0.0));
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 0.75 * (1.0 - smoothstep(0.0, 0.7, distance)));
+        }`,
+    }),
+  );
+  // The shadow first, then the neon on top of it.
+  shadow.renderOrder = 1;
+  return shadow;
+}
+
 /** Painted light instead of real lights: four real ones would halve the frame rate. */
 function createUnderglow(): THREE.Mesh {
   const glow = new THREE.Mesh(
@@ -168,5 +197,6 @@ function createUnderglow(): THREE.Mesh {
         }`,
     }),
   );
+  glow.renderOrder = 2;
   return glow;
 }

@@ -91,7 +91,7 @@ export class Vehicle {
   constructor(
     private readonly world: RAPIER.World,
     readonly config: CarConfig,
-    private readonly spawn: SpawnPoint,
+    spawn: SpawnPoint,
   ) {
     this.drift = new DriftModel(config);
     this.nitro = new NitroTank(config);
@@ -137,11 +137,6 @@ export class Vehicle {
       const x = isFront ? config.wheelXFront : config.wheelXRear;
       mount.set(Math.sign(mount.x) * x, config.suspensionTopY, isFront ? -config.axleZ : config.axleZ);
     }
-  }
-
-  /** Puts the car back at its starting point, stopped and upright. */
-  reset(): void {
-    this.placeAt(this.spawn);
   }
 
   /** Applies all wheel forces. Call right before every physics step. */
@@ -200,7 +195,8 @@ export class Vehicle {
     };
   }
 
-  private placeAt({ position, heading }: SpawnPoint): void {
+  /** Puts the car somewhere, stopped and upright. */
+  placeAt({ position, heading }: SpawnPoint): void {
     this.position.copy(position);
     this.rotation.setFromAxisAngle(new Vector3(0, 1, 0), heading);
     this.previousPosition.copy(this.position);
