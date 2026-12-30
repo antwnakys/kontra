@@ -2,22 +2,23 @@ import type { DriverControls } from './controls';
 
 // We use event.code (the physical key), not event.key (the letter), so WASD
 // keeps working when the keyboard layout is set to Greek.
-const GAME_KEYS = new Set([
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'Space',
+const DRIVING_KEYS = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
 ]);
 
 export class Keyboard {
   private readonly held = new Set<string>();
-  private resetRequested = false;
 
-  constructor(target: Window) {
+  /** `actions` run once per key press, e.g. { KeyR: () => reset() }. */
+  constructor(target: Window, actions: Record<string, () => void>) {
     target.addEventListener('keydown', (event) => {
       // Leave browser shortcuts such as Ctrl+R alone.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (!GAME_KEYS.has(event.code)) return;
+      const action = actions[event.code];
+      if (!action && !DRIVING_KEYS.has(event.code)) return;
       event.preventDefault();
-      if (event.code === 'KeyR' && !event.repeat) this.resetRequested = true;
+      if (action && !event.repeat) action();
       this.held.add(event.code);
     });
     target.addEventListener('keyup', (event) => this.held.delete(event.code));
@@ -25,6 +26,7 @@ export class Keyboard {
     target.addEventListener('blur', () => this.held.clear());
   }
 
+  /** Keys are on or off; DriverInput makes them smooth. */
   read(): DriverControls {
     const left = this.isHeld('KeyA', 'ArrowLeft');
     const right = this.isHeld('KeyD', 'ArrowRight');
@@ -33,14 +35,8 @@ export class Keyboard {
       brake: this.isHeld('KeyS', 'ArrowDown') ? 1 : 0,
       steer: (right ? 1 : 0) - (left ? 1 : 0),
       handbrake: this.held.has('Space'),
+      nitro: this.isHeld('ShiftLeft', 'ShiftRight'),
     };
-  }
-
-  /** True once per press of R. */
-  takeReset(): boolean {
-    const requested = this.resetRequested;
-    this.resetRequested = false;
-    return requested;
   }
 
   private isHeld(...codes: string[]): boolean {

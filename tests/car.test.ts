@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lightState } from '../src/car/lights';
-import type { DriverControls } from '../src/input/controls';
+import { NO_INPUT } from '../src/input/controls';
 
-const IDLE: DriverControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+const IDLE = NO_INPUT;
 
 describe('car lights', () => {
   it.each([

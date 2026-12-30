@@ -2,20 +2,29 @@
 
 A browser game about reckless co-op driving in a stylized, night-time Athens.
 
-**Status: milestone 1 plus a detailed car.** One drivable car on a flat test track.
+**Status: milestone 2.** Drifting, nitro, sound and drift score on a flat test track.
 
 Play: <https://antwnakys.github.io/kontra/> (works after the first deployment, see below)
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| W / S or up / down | Throttle / brake, then reverse |
-| A / D or left / right | Steer |
-| Space | Handbrake |
-| R | Back to the start |
+| Keyboard | Gamepad | Action |
+| --- | --- | --- |
+| W / S or up / down | Right / left trigger | Throttle / brake, then reverse |
+| A / D or left / right | Left stick | Steer |
+| Space | A / Cross | Handbrake |
+| Shift | B / Circle or right bumper | Nitro (refills while drifting) |
+| R | Start | Back to the start |
+| M | | Sound on / off |
+| F1 | | Handling sliders |
 
-A keyboard is required for now.
+A keyboard or gamepad is required for now.
+
+## Tuning the handling
+
+Press F1 while driving and move the sliders; changes apply at once. "Αντιγραφή
+ρυθμίσεων" copies all values. Paste them over `defaultCarConfig` in
+`src/car/config.ts` to keep them, otherwise they are lost on reload.
 
 ## Run it on your computer
 
@@ -57,11 +66,14 @@ to match, otherwise the page will load blank.
 | --- | --- |
 | `src/main.ts` | Starts everything and runs the game loop |
 | `src/physics/` | Rapier setup and the fixed time step |
-| `src/car/` | `config.ts` (handling numbers), `vehicle.ts` (forces), `model.ts` (looks), `lights.ts`, bolt-on parts |
+| `src/car/` | `config.ts` (handling numbers), `vehicle.ts` (forces), `drift.ts` (rear grip), `nitro.ts`, `model.ts` (looks), `lights.ts`, bolt-on parts |
 | `src/world/` | Test track, lighting and reflections |
 | `src/camera/` | Chase camera |
-| `src/input/` | Turns key presses into driver controls |
-| `src/ui/` | Greek text and speedometer |
+| `src/input/` | Keyboard and gamepad, smoothed into driver controls |
+| `src/effects/` | Tyre smoke and skid marks |
+| `src/audio/` | Engine, tyre and nitro sound, generated live |
+| `src/score/` | Drift score and combo |
+| `src/ui/` | Greek text, HUD, handling sliders, credits |
 | `public/models/` | The finished car model |
 | `scripts/` | Tool that prepares the car model |
 | `tests/` | Automatic checks |

@@ -8,6 +8,8 @@ import type { Vehicle } from './vehicle';
 
 /** How far the steering wheel turns compared to the front wheels. */
 const STEERING_RATIO = 4;
+/** Rear tyres are this much wider than the front ones. Only for looks. */
+const REAR_TYRE_WIDTH = 1.4;
 const SHADOW_MATERIALS = new Set(['paint', 'trim', 'glass', 'tyre', 'tread']);
 
 interface WheelObject {
@@ -50,10 +52,11 @@ export class CarModel {
     this.surface = addSurfaceParts(this.root, findPaintedMesh(body));
 
     // Same order as Vehicle.wheels: front left, front right, rear left, rear right.
-    this.wheels = ['L', 'R', 'L', 'R'].map((side) => {
+    this.wheels = ['L', 'R', 'L', 'R'].map((side, i) => {
       const hub = new THREE.Group();
       const rolling = requireObject(scene, `wheel${side}`).clone();
       hub.add(rolling, requireObject(scene, `caliper${side}`).clone());
+      if (i >= 2) hub.scale.x = REAR_TYRE_WIDTH;
       this.root.add(hub);
       return { hub, rolling };
     });

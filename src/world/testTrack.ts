@@ -100,8 +100,8 @@ function createLaneDashes(): THREE.InstancedMesh {
 
 function createStartLine(): THREE.Mesh {
   const line = new THREE.Mesh(
-    new THREE.PlaneGeometry(OVAL.roadWidth - 0.6, 1.2),
-    new THREE.MeshLambertMaterial({ color: 0xffb347 }),
+    new THREE.PlaneGeometry(OVAL.roadWidth - 0.6, 0.6),
+    new THREE.MeshLambertMaterial({ color: 0x77726a }),
   );
   line.rotation.x = -Math.PI / 2;
   line.position.set(OVAL.radius, 0.03, TRACK_SPAWN.position.z - 6);

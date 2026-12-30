@@ -1,4 +1,4 @@
-/** What the driver wants. Keyboard, gamepad and touch all produce this same shape. */
+/** What the driver wants. Keyboard and gamepad (later touch) produce this same shape. */
 export interface DriverControls {
   /** 0..1 */
   throttle: number;
@@ -7,4 +7,9 @@ export interface DriverControls {
   /** -1 = left, 1 = right */
   steer: number;
   handbrake: boolean;
+  nitro: boolean;
 }
+
+export const NO_INPUT: DriverControls = {
+  throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false,
+};

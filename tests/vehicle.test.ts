@@ -2,11 +2,11 @@ import { Quaternion, Vector3 } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defaultCarConfig } from '../src/car/config';
 import { Vehicle } from '../src/car/vehicle';
-import type { DriverControls } from '../src/input/controls';
+import { NO_INPUT, type DriverControls } from '../src/input/controls';
 import { FIXED_STEP, Simulation } from '../src/physics/simulation';
 import { createTrackColliders, TRACK_SPAWN } from '../src/world/testTrack';
 
-const IDLE: DriverControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+const IDLE = NO_INPUT;
 
 let simulation: Simulation;
 let car: Vehicle;
