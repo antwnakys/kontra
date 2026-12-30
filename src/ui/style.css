@@ -1,0 +1,100 @@
+:root {
+  --text: #f4efe4;
+  --muted: #a9b1c6;
+  --accent: #ffb347;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: #0b1020;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#game {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000a;
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+.speedometer {
+  position: absolute;
+  right: 28px;
+  bottom: 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.speed {
+  font-size: 4rem;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.help {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.help dt {
+  font-weight: 700;
+}
+
+.help dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.touch-notice {
+  display: none;
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  text-align: center;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .help {
+    display: none;
+  }
+  .touch-notice {
+    display: block;
+  }
+}
