@@ -8,6 +8,8 @@ export interface CarSoundState {
   /** 0..1, how hard the tyres are sliding. */
   skid: number;
   nitro: boolean;
+  /** Distance to the closest police siren in metres, or null. */
+  siren: number | null;
 }
 
 interface Voices {
@@ -21,6 +23,8 @@ interface Voices {
   screechGain: GainNode;
   nitroFilter: BiquadFilterNode;
   nitroGain: GainNode;
+  sirenTone: OscillatorNode;
+  sirenGain: GainNode;
 }
 
 /** All car sounds, generated live. There are no sound files. */
@@ -69,7 +73,7 @@ export class CarAudio {
     source.stop(now + 0.8);
   }
 
-  update({ speed, throttle, skid, nitro }: CarSoundState, dt: number): void {
+  update({ speed, throttle, skid, nitro, siren }: CarSoundState, dt: number): void {
     this.gearbox.update(speed, throttle, skid, dt);
     const { voices } = this;
     if (!voices) return;
@@ -89,6 +93,11 @@ export class CarAudio {
 
     glide(voices, voices.nitroGain.gain, nitro ? 0.3 : 0, nitro ? 0.05 : 0.15);
     glide(voices, voices.nitroFilter.frequency, nitro ? 2600 : 700, 0.25);
+
+    // A slow rising and falling wail.
+    const wail = 0.5 + 0.5 * Math.sin(voices.context.currentTime * 2.4);
+    glide(voices, voices.sirenTone.frequency, 620 + wail * 640);
+    glide(voices, voices.sirenGain.gain, siren === null ? 0 : 0.11 / (1 + (siren / 28) ** 2), 0.12);
   }
 }
 
@@ -136,8 +145,17 @@ function createVoices(volume: number): Voices {
   };
   const screech = createNoiseVoice('bandpass', 9);
   const nitro = createNoiseVoice('bandpass', 0.8);
+  const sirenTone = context.createOscillator();
+  sirenTone.type = 'square';
+  const sirenFilter = context.createBiquadFilter();
+  sirenFilter.type = 'lowpass';
+  sirenFilter.frequency.value = 1700;
+  const sirenGain = context.createGain();
+  sirenGain.gain.value = 0;
+  sirenTone.connect(sirenFilter).connect(sirenGain).connect(master);
+  sirenTone.start();
   return {
-    context, master, noise, engineOscillators, engineFilter, engineGain,
+    context, master, sirenTone, sirenGain, noise, engineOscillators, engineFilter, engineGain,
     screechFilter: screech.filter, screechGain: screech.gain,
     nitroFilter: nitro.filter, nitroGain: nitro.gain,
   };

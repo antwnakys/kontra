@@ -11,6 +11,7 @@ interface PatchPlace {
 }
 
 export interface SurfaceParts {
+  group: THREE.Group;
   rearLights: THREE.MeshStandardMaterial;
   reverseLights: THREE.MeshStandardMaterial;
 }
@@ -20,12 +21,14 @@ export interface SurfaceParts {
  * laid on top, so it follows the curves exactly.
  */
 export function addSurfaceParts(parent: THREE.Group, bodywork: THREE.Mesh): SurfaceParts {
+  const group = new THREE.Group();
+  parent.add(group);
   const add = (material: THREE.Material, { position, size, facing }: PatchPlace) => {
     const orientation = new THREE.Euler(0, facing === 'front' ? Math.PI : 0, 0);
     const geometry = new DecalGeometry(
       bodywork, new THREE.Vector3(...position), orientation, new THREE.Vector3(...size),
     );
-    parent.add(new THREE.Mesh(geometry, material));
+    group.add(new THREE.Mesh(geometry, material));
   };
 
   add(createPatchMaterial(1024, 256, drawGrille, { roughness: 0.5 }), {
@@ -43,7 +46,7 @@ export function addSurfaceParts(parent: THREE.Group, bodywork: THREE.Mesh): Surf
     color: 0x9a9a9a, roughness: 0.2, polygonOffsetFactor: -8,
   });
   add(reverseLights, rear);
-  return { rearLights, reverseLights };
+  return { group, rearLights, reverseLights };
 }
 
 /** A material that is only visible where `draw` paints something. */

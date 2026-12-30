@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Dashboard } from './dashboard';
+import { Dents } from './dents';
 import type { LightState } from './lights';
 import { addSurfaceParts, type SurfaceParts } from './surfaceParts';
 import { createTuningParts, type TuningParts } from './tuningParts';
@@ -34,6 +35,7 @@ export class CarModel {
   private readonly surface: SurfaceParts;
   private readonly tuning: TuningParts;
   private readonly dashboard: Dashboard;
+  private readonly dents: Dents;
 
   static async load(): Promise<CarModel> {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -66,6 +68,7 @@ export class CarModel {
     this.dashboard = new Dashboard(requireMaterial(materials, 'dashboard'));
     this.tuning = createTuningParts();
     this.root.add(this.tuning.group);
+    this.dents = new Dents(this.root, [body, this.surface.group, this.tuning.bodyParts]);
     this.addHeadlightBeam();
   }
 
@@ -93,6 +96,15 @@ export class CarModel {
     underglow.visible = contactShadow.visible = vehicle.wheels.some((wheel) => wheel.grounded);
     underglow.position.y = lowest - vehicle.config.wheelRadius + 0.036;
     contactShadow.position.y = underglow.position.y - 0.006;
+  }
+
+  /** Bends the bodywork. The direction is in the car's own space. */
+  dent(direction: THREE.Vector3, strength: number): void {
+    this.dents.add(direction, strength);
+  }
+
+  repair(): void {
+    this.dents.repair();
   }
 
   /** Shows the real speed on the screen behind the steering wheel. */

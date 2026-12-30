@@ -13,11 +13,6 @@ export class NitroTank {
 
   constructor(private readonly config: CarConfig) {}
 
-  reset(): void {
-    this.level = 1;
-    this.active = false;
-  }
-
   update(controls: DriverControls, slipAngle: number, speed: number, drifting: boolean, dt: number): void {
     const { nitro, handbrake, brake } = controls;
     const enough = this.active ? this.level > 0 : this.level > RESTART_LEVEL;

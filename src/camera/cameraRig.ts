@@ -21,10 +21,15 @@ export class CameraRig {
   private readonly orbit: OrbitControls;
   private readonly look = { yaw: 0, pitch: 0, dragging: false };
   private readonly lastPosition = new Vector3();
+  private readonly eye = new Vector3();
   private readonly turn = new Quaternion();
   private readonly angles = new Euler();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  /** `clearShare` tells how much of the line between two points is free of walls, 0..1. */
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly clearShare: (from: Vector3, to: Vector3) => number,
+  ) {
     this.orbit = new OrbitControls(this.camera, canvas);
     this.orbit.enabled = false;
     this.orbit.enableDamping = true;
@@ -78,6 +83,10 @@ export class CameraRig {
     const { position, rotation } = target;
     if (this.mode === 'chase') {
       this.chase.update(target, dt);
+      // Come closer instead of looking through a wall.
+      this.eye.copy(position).y += 0.7;
+      const share = this.clearShare(this.eye, this.camera.position);
+      if (share < 1) this.camera.position.lerpVectors(this.eye, this.camera.position, Math.max(share - 0.06, 0.15));
     } else if (this.mode === 'photo') {
       // Travel with the car while the player looks around it.
       this.camera.position.add(position).sub(this.lastPosition);

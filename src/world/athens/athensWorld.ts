@@ -18,6 +18,7 @@ export async function createAthensWorld(): Promise<GameWorld> {
   const map = await loadAthensMap();
   const roads = new RoadNetwork(map.roads);
   const occupied = new Occupancy(map.buildings);
+  roads.findClearRoads((x, z) => occupied.isFree(x, z, 1.1));
   const plan = planProps(map, roads, occupied);
   const [left, top, right, bottom] = map.bounds as [number, number, number, number];
 

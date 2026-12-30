@@ -3,6 +3,8 @@ import * as THREE from 'three';
 /** Everything the car model does not have itself: bolt-on parts made in code. */
 export interface TuningParts {
   group: THREE.Group;
+  /** Everything that can be bent in a crash. */
+  bodyParts: THREE.Group;
   /** Coloured glow on the road below the car. */
   underglow: THREE.Mesh;
   /** Soft darkness where the car meets the road. */
@@ -13,6 +15,8 @@ const NEON_COLOR = 0x18d5ff;
 
 export function createTuningParts(): TuningParts {
   const group = new THREE.Group();
+  const bodyParts = new THREE.Group();
+  group.add(bodyParts);
   const carbon = new THREE.MeshPhysicalMaterial({
     color: 0x0c0d10, roughness: 0.55, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.15,
   });
@@ -22,7 +26,7 @@ export function createTuningParts(): TuningParts {
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = material === carbon;
-    group.add(mesh);
+    bodyParts.add(mesh);
     return mesh;
   };
 
@@ -35,7 +39,7 @@ export function createTuningParts(): TuningParts {
   const underglow = createUnderglow();
   const contactShadow = createContactShadow();
   group.add(contactShadow, underglow);
-  return { group, underglow, contactShadow };
+  return { group, bodyParts, underglow, contactShadow };
 }
 
 type Add = (geometry: THREE.BufferGeometry, material: THREE.Material) => THREE.Mesh;

@@ -32,6 +32,13 @@ export interface WheelState {
   spin: number;
 }
 
+export interface Impact {
+  /** Sudden change of speed in m/s. */
+  strength: number;
+  /** From the obstacle into the car, in the car's own space. */
+  direction: Vector3;
+}
+
 export interface SpawnPoint {
   position: { x: number; y: number; z: number };
   /** Rotation around the vertical axis. 0 faces -Z. */
@@ -59,6 +66,11 @@ export class Vehicle {
    * Positive = the nose points left of the movement (a left-hand drift).
    */
   slipAngle = 0;
+  /** Share of engine power that is left after damage. */
+  power = 1;
+  /** The hardest knock since the game last looked, or null. */
+  private impact: Impact | null = null;
+  private readonly expectedVelocity = new Vector3();
   readonly drift: DriftModel;
   readonly nitro: NitroTank;
 
@@ -166,6 +178,7 @@ export class Vehicle {
     this.applyDrag(dt);
     this.applyDriftHelp(controls, dt);
     this.previousSlip = this.slipAngle;
+    this.expectedVelocity.copy(body.linvel());
   }
 
   /** Remembers the new pose. Call right after every physics step. */
@@ -174,6 +187,24 @@ export class Vehicle {
     this.previousRotation.copy(this.rotation);
     this.position.copy(this.body.translation());
     this.rotation.copy(this.body.rotation());
+
+    // Only a collision changes the speed between our forces and the end of the step.
+    const change = this.impulse.copy(this.body.linvel()).sub(this.expectedVelocity).setY(0);
+    const strength = change.length();
+    if (strength > 1 && strength > (this.impact?.strength ?? 0)) {
+      const direction = change.clone().normalize().applyQuaternion(this.rotation.clone().invert());
+      this.impact = { strength, direction };
+    }
+  }
+
+  takeImpact(): Impact | null {
+    const { impact } = this;
+    this.impact = null;
+    return impact;
+  }
+
+  get isAirborne(): boolean {
+    return this.wheels.every((wheel) => !wheel.grounded);
   }
 
   /** Smooth pose for rendering; alpha is the value returned by Simulation.advance. */
@@ -208,7 +239,8 @@ export class Vehicle {
     this.steerAngle = 0;
     this.forwardSpeed = this.speed = this.slipAngle = this.previousSlip = 0;
     this.drift.reset();
-    this.nitro.reset();
+    this.impact = null;
+    this.expectedVelocity.set(0, 0, 0);
   }
 
   private updateSlip(): void {
@@ -237,7 +269,7 @@ export class Vehicle {
     const { config, forwardSpeed: speed } = this;
     // Pulls hard at low speed and fades to nothing at the top speed.
     const pull = (limit: number) =>
-      config.engineForce * Math.max(0, 1 - (Math.abs(speed) / limit) ** 2);
+      this.power * config.engineForce * Math.max(0, 1 - (Math.abs(speed) / limit) ** 2);
 
     // The clutch is in: no drive at all while the handbrake is held.
     if (handbrake) return { drive: 0, brake: brake > 0 ? config.brakeForce * brake : 0 };

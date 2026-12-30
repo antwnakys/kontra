@@ -4,7 +4,7 @@ import { defaultCarConfig } from '../src/car/config';
 import { NO_INPUT } from '../src/input/controls';
 import { DriverInput } from '../src/input/driverInput';
 import { shapeStick } from '../src/input/gamepad';
-import { DriftScore } from '../src/score/driftScore';
+import { Score } from '../src/score/score';
 import { formatConfig } from '../src/ui/debugPanel';
 
 describe('driver input', () => {
@@ -31,16 +31,28 @@ describe('driver input', () => {
 
 describe('drift score', () => {
   it('raises the multiplier and banks the combo after a pause', () => {
-    const score = new DriftScore();
+    const score = new Score();
     for (let i = 0; i < 40; i++) score.update(true, 0.6, 20, 0.1);
     expect(score.multiplier).toBe(3);
     const combo = Math.round(score.combo);
     score.update(false, 0, 20, 0.5);
     expect(score.total).toBe(0);
-    score.update(false, 0, 20, 1);
+    score.update(false, 0, 20, 1.2);
     expect(score.total).toBe(combo);
     expect(score.combo).toBe(0);
   });
+});
+
+it('tricks join the combo, and a crash loses it', () => {
+  const score = new Score();
+  score.trick('nearMiss', 100);
+  score.trick('air', 100);
+  expect(score.combo).toBe(300);
+  score.breakCombo();
+  expect(score.combo).toBe(0);
+  score.update(false, 0, 20, 5);
+  expect(score.total).toBe(0);
+  expect(score.events.map(({ kind }) => kind)).toEqual(['nearMiss', 'air', 'lost']);
 });
 
 it('gearbox shifts up and down with speed', () => {

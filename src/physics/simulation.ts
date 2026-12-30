@@ -21,6 +21,13 @@ export class Simulation {
     return new Simulation();
   }
 
+  /** How much of the straight line between two points is free of walls, 0..1. */
+  clearShare(from: RAPIER.Vector, to: RAPIER.Vector): number {
+    const direction = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const hit = this.world.castRay(new RAPIER.Ray(from, direction), 1, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
+    return hit?.timeOfImpact ?? 1;
+  }
+
   /**
    * Runs as many fixed steps as fit in the elapsed time.
    * Returns how far we are into the next step (0..1), used to smooth rendering.

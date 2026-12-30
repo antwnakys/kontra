@@ -15,6 +15,8 @@ export interface Road extends MapRoad {
   length: number;
   /** Distance from the start to each point. */
   distances: number[];
+  /** False where the street is too tight or runs through a building; no traffic there. */
+  isClear: boolean;
 }
 
 export interface Lane {
@@ -27,6 +29,9 @@ export interface Lane {
 export class RoadNetwork {
   readonly roads: Road[];
   private readonly lanesFrom = new Map<number, Lane[]>();
+  /** Both directions of every road, whatever the signs say. */
+  private readonly touching = new Map<number, Lane[]>();
+  private readonly nodes = new Map<number, { x: number; z: number }>();
   private readonly cells = new Map<string, Set<Road>>();
 
   constructor(roads: MapRoad[]) {
@@ -36,16 +41,35 @@ export class RoadNetwork {
         const [x0, z0, x1, z1] = road.points.slice(i - 2, i + 2) as [number, number, number, number];
         distances.push(distances.at(-1)! + Math.hypot(x1 - x0, z1 - z0));
       }
-      return { ...road, index, distances, length: distances.at(-1)! };
+      return { ...road, index, distances, length: distances.at(-1)!, isClear: true };
     });
     for (const road of this.roads) {
       this.addLane(road.from, { road, direction: 1 });
       if (!road.oneWay) this.addLane(road.to, { road, direction: -1 });
+      for (const [node, direction, at] of [[road.from, 1, 0], [road.to, -1, road.length]] as const) {
+        if (!this.touching.has(node)) this.touching.set(node, []);
+        this.touching.get(node)!.push({ road, direction });
+        const { x, z } = this.pointAt(road, at);
+        this.nodes.set(node, { x, z });
+      }
       for (let d = 0; d <= road.length + 10; d += 10) {
         const { x, z } = this.pointAt(road, Math.min(d, road.length));
         const key = cellKey(x, z);
         if (!this.cells.has(key)) this.cells.set(key, new Set());
         this.cells.get(key)!.add(road);
+      }
+    }
+  }
+
+  /** Checks both lanes of every road; `isFree` says whether a car fits at a point. */
+  findClearRoads(isFree: (x: number, z: number) => boolean): void {
+    for (const road of this.roads) {
+      for (let distance = 0; distance <= road.length && road.isClear; distance += 3) {
+        const { x, z, heading } = this.pointAt(road, distance);
+        for (const side of [-1, 1]) {
+          const offset = side * road.width * 0.24;
+          if (!isFree(x + Math.cos(heading) * offset, z - Math.sin(heading) * offset)) road.isClear = false;
+        }
       }
     }
   }
@@ -107,6 +131,59 @@ export class RoadNetwork {
     const margin = Math.min(4, road.length / 2);
     const place = this.pointAt(road, Math.min(Math.max(distance, margin), road.length - margin));
     return { position: { x: place.x, y: height, z: place.z }, heading: place.heading };
+  }
+
+  /**
+   * Shortest way by road, ignoring one-way signs (police do not care).
+   * Returns points to drive through, x, z pairs.
+   */
+  route(fromX: number, fromZ: number, toX: number, toZ: number): { x: number; z: number }[] {
+    const start = this.nearest(fromX, fromZ);
+    const goal = this.nearest(toX, toZ);
+    if (!start || !goal) return [];
+    if (start.road === goal.road) return [{ x: toX, z: toZ }];
+
+    const best = new Map<number, { cost: number; via: Lane | null; done: boolean }>();
+    best.set(start.road.from, { cost: start.distance, via: null, done: false });
+    best.set(start.road.to, { cost: start.road.length - start.distance, via: null, done: false });
+    const goals = new Map([
+      [goal.road.from, goal.distance], [goal.road.to, goal.road.length - goal.distance],
+    ]);
+    let end: number | null = null;
+    let endCost = Infinity;
+    for (;;) {
+      let node: number | null = null;
+      let cost = endCost;
+      for (const [candidate, entry] of best) {
+        if (!entry.done && entry.cost < cost) [node, cost] = [candidate, entry.cost];
+      }
+      if (node === null) break;
+      best.get(node)!.done = true;
+      const rest = goals.get(node);
+      if (rest !== undefined && cost + rest < endCost) [end, endCost] = [node, cost + rest];
+      for (const lane of this.touching.get(node) ?? []) {
+        const next = lane.direction === 1 ? lane.road.to : lane.road.from;
+        const total = cost + lane.road.length;
+        if (total < (best.get(next)?.cost ?? Infinity)) best.set(next, { cost: total, via: lane, done: false });
+      }
+    }
+    const points = [{ x: toX, z: toZ }];
+    for (let node = end; node !== null; ) {
+      const via: Lane | null | undefined = best.get(node)?.via;
+      const pairs: { x: number; z: number }[] = [];
+      if (via) {
+        for (let i = 0; i < via.road.points.length; i += 2) {
+          pairs.push({ x: via.road.points[i]!, z: via.road.points[i + 1]! });
+        }
+        if (via.direction === -1) pairs.reverse();
+        points.unshift(...pairs.slice(1));
+      } else {
+        const place = this.nodes.get(node)!;
+        points.unshift(place);
+      }
+      node = via ? (via.direction === 1 ? via.road.from : via.road.to) : null;
+    }
+    return points;
   }
 
   private addLane(node: number, lane: Lane): void {

@@ -6,7 +6,7 @@ const LIFETIME = 1.1;
 const RATE = 42;
 
 /** A fixed pool of soft puffs, drawn in a single call. Old ones are reused. */
-export class TyreSmoke {
+export class Smoke {
   readonly points: THREE.Points;
   private readonly positions = new Float32Array(POOL_SIZE * 3);
   private readonly velocities = new Float32Array(POOL_SIZE * 3);
@@ -15,7 +15,7 @@ export class TyreSmoke {
   private readonly debt = new Map<number, number>();
   private next = 0;
 
-  constructor() {
+  constructor(color = new THREE.Color(0.62, 0.66, 0.76), opacity = 0.4) {
     for (let i = 0; i < POOL_SIZE; i++) this.states[i * 2] = 1;
     const geometry = new THREE.BufferGeometry();
     const attribute = (array: Float32Array, size: number) =>
@@ -25,7 +25,7 @@ export class TyreSmoke {
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { pixelsPerMetre: { value: 1 } },
+      uniforms: { pixelsPerMetre: { value: 1 }, color: { value: color }, strength: { value: opacity } },
       vertexShader: `
         attribute vec2 state;
         uniform float pixelsPerMetre;
@@ -38,10 +38,12 @@ export class TyreSmoke {
           opacity = state.y * (1.0 - state.x) * (1.0 - state.x) * smoothstep(0.0, 0.08, state.x);
         }`,
       fragmentShader: `
+        uniform vec3 color;
+        uniform float strength;
         varying float opacity;
         void main() {
           float edge = 1.0 - smoothstep(0.05, 0.5, length(gl_PointCoord - 0.5));
-          gl_FragColor = vec4(vec3(0.62, 0.66, 0.76), edge * opacity * 0.4);
+          gl_FragColor = vec4(color, edge * opacity * strength);
         }`,
     });
     this.points = new THREE.Points(geometry, material);
@@ -53,14 +55,14 @@ export class TyreSmoke {
     };
   }
 
-  /** `tyre` only tells the tyres apart; amount is 0..1. */
-  emit(tyre: number, at: THREE.Vector3, carVelocity: THREE.Vector3Like, amount: number, dt: number): void {
-    let due = (this.debt.get(tyre) ?? 0) + amount * RATE * dt;
+  /** `source` only tells the emitters apart; amount is 0..1. */
+  emit(source: number, at: THREE.Vector3, carVelocity: THREE.Vector3Like, amount: number, dt: number): void {
+    let due = (this.debt.get(source) ?? 0) + amount * RATE * dt;
     while (due >= 1) {
       due -= 1;
       this.spawn(at, carVelocity, amount);
     }
-    this.debt.set(tyre, due);
+    this.debt.set(source, due);
   }
 
   update(dt: number): void {
