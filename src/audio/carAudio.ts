@@ -1,6 +1,14 @@
+import type { Exhaust } from '../car/appearance';
 import { Gearbox } from './gearbox';
+import { Radio } from './radio';
 
 const VOLUME = 0.55;
+
+const EXHAUSTS: Record<Exhaust, { brightness: number; loudness: number }> = {
+  twin: { brightness: 1, loudness: 1 },
+  quad: { brightness: 1.25, loudness: 1.15 },
+  titanium: { brightness: 1.7, loudness: 1.25 },
+};
 
 export interface CarSoundState {
   speed: number;
@@ -10,6 +18,8 @@ export interface CarSoundState {
   nitro: boolean;
   /** Distance to the closest police siren in metres, or null. */
   siren: number | null;
+  /** The player hears the car from the inside. */
+  inside: boolean;
 }
 
 interface Voices {
@@ -23,6 +33,7 @@ interface Voices {
   screechGain: GainNode;
   nitroFilter: BiquadFilterNode;
   nitroGain: GainNode;
+  hornGain: GainNode;
   sirenTone: OscillatorNode;
   sirenGain: GainNode;
 }
@@ -31,11 +42,19 @@ interface Voices {
 export class CarAudio {
   private readonly gearbox = new Gearbox();
   private voices: Voices | null = null;
+  private radio: Radio | null = null;
+  private station = 0;
+  private soundSystem = 1;
+  private exhaust: Exhaust = 'twin';
 
   constructor(target: Window, private muted: boolean) {
     // Browsers only allow sound after the player has pressed something.
     const start = () => {
-      this.voices ??= createVoices(this.muted ? 0 : VOLUME);
+      if (!this.voices) {
+        this.voices = createVoices(this.muted ? 0 : VOLUME);
+        this.radio = new Radio(this.voices.context, this.voices.master);
+        this.radio.play(this.station);
+      }
       if (!document.hidden) void this.voices.context.resume();
     };
     target.addEventListener('keydown', start);
@@ -51,6 +70,21 @@ export class CarAudio {
     this.muted = !this.muted;
     if (this.voices) glide(this.voices, this.voices.master.gain, this.muted ? 0 : VOLUME);
     return this.muted;
+  }
+
+  /** 0 = off. */
+  setStation(station: number): void {
+    this.station = station;
+    this.radio?.play(station);
+  }
+
+  setHorn(on: boolean): void {
+    if (this.voices) glide(this.voices, this.voices.hornGain.gain, on ? 0.2 : 0, 0.012);
+  }
+
+  setTuning(exhaust: Exhaust, soundSystem: number): void {
+    this.exhaust = exhaust;
+    this.soundSystem = soundSystem;
   }
 
   /** A bang; strength from 0 to 1. */
@@ -73,7 +107,7 @@ export class CarAudio {
     source.stop(now + 0.8);
   }
 
-  update({ speed, throttle, skid, nitro, siren }: CarSoundState, dt: number): void {
+  update({ speed, throttle, skid, nitro, siren, inside }: CarSoundState, dt: number): void {
     this.gearbox.update(speed, throttle, skid, dt);
     const { voices } = this;
     if (!voices) return;
@@ -84,8 +118,12 @@ export class CarAudio {
     for (const { node, ratio } of voices.engineOscillators) {
       glide(voices, node.frequency, firing * ratio, 0.02);
     }
-    glide(voices, voices.engineFilter.frequency, 260 + revs * 1300 + throttle * 1100);
-    glide(voices, voices.engineGain.gain, 0.1 + throttle * 0.14 + revs * 0.05);
+    const { brightness, loudness } = EXHAUSTS[this.exhaust];
+    // Inside, the bodywork swallows the high notes and the radio is closer.
+    const open = brightness * (inside ? 0.6 : 1);
+    glide(voices, voices.engineFilter.frequency, (260 + revs * 1300 + throttle * 1100) * open);
+    glide(voices, voices.engineGain.gain, (0.1 + throttle * 0.14 + revs * 0.05) * loudness);
+    this.radio?.update(this.soundSystem, inside);
 
     const screech = Math.max(0, skid - 0.25) / 0.75;
     glide(voices, voices.screechGain.gain, screech * Math.min(speed / 10, 1) * 0.32);
@@ -145,6 +183,20 @@ function createVoices(volume: number): Voices {
   };
   const screech = createNoiseVoice('bandpass', 9);
   const nitro = createNoiseVoice('bandpass', 0.8);
+  const hornGain = context.createGain();
+  hornGain.gain.value = 0;
+  hornGain.connect(master);
+  // Two notes at once, like every real car horn.
+  for (const frequency of [415, 523]) {
+    const tone = context.createOscillator();
+    tone.type = 'sawtooth';
+    tone.frequency.value = frequency;
+    const level = context.createGain();
+    level.gain.value = 0.35;
+    tone.connect(level).connect(hornGain);
+    tone.start();
+  }
+
   const sirenTone = context.createOscillator();
   sirenTone.type = 'square';
   const sirenFilter = context.createBiquadFilter();
@@ -155,7 +207,7 @@ function createVoices(volume: number): Voices {
   sirenTone.connect(sirenFilter).connect(sirenGain).connect(master);
   sirenTone.start();
   return {
-    context, master, sirenTone, sirenGain, noise, engineOscillators, engineFilter, engineGain,
+    context, master, hornGain, sirenTone, sirenGain, noise, engineOscillators, engineFilter, engineGain,
     screechFilter: screech.filter, screechGain: screech.gain,
     nitroFilter: nitro.filter, nitroGain: nitro.gain,
   };

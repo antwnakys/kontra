@@ -39,7 +39,7 @@ export function addSurfaceParts(parent: THREE.Group, bodywork: THREE.Mesh): Surf
   const rear: PatchPlace = { position: [0, 0.03, 1.75], size: [1.62, 0.17, 0.7], facing: 'rear' };
   add(housing, rear);
   const rearLights = createPatchMaterial(1024, 128, drawLightBar, {
-    color: 0x300000, emissive: 0xff0600, roughness: 0.2, polygonOffsetFactor: -8,
+    color: 0x300000, emissive: 0xff0004, roughness: 0.2, polygonOffsetFactor: -8,
   });
   add(rearLights, rear);
   const reverseLights = createPatchMaterial(1024, 128, drawReverseLights, {

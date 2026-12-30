@@ -14,6 +14,7 @@ body {
 
 #game {
   display: block;
+  touch-action: none;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -458,14 +459,396 @@ select {
   text-align: center;
 }
 
+.off {
+  visibility: hidden;
+}
+
+button.primary {
+  color: #14100a;
+  font-weight: 700;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button.primary:hover {
+  background: #ffc877;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.menu {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #070a14e6, #070a1466 45%, transparent 70%);
+}
+
+.menu-page {
+  position: absolute;
+  left: clamp(20px, 6vw, 90px);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  gap: 12px;
+  width: min(420px, calc(100vw - 40px));
+  max-height: 100vh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.menu h1 {
+  margin: 0;
+  font-size: clamp(3rem, 9vw, 5.5rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.menu h2,
+.menu p {
+  margin: 0 0 6px;
+}
+
+.menu-page > button,
+.menu-field {
+  max-width: 320px;
+}
+
+.menu-page > button {
+  padding: 13px 16px;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.menu .menu-note {
+  color: var(--accent);
+  font-size: 0.875rem;
+  min-height: 1.2em;
+}
+
+.menu-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.menu-field input {
+  padding: 11px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: #131a2e;
+  border: 1px solid #fff4;
+  border-radius: 4px;
+}
+
+.side-panel {
+  position: absolute;
+  top: 64px;
+  right: 24px;
+  width: min(300px, calc(100vw - 48px));
+  max-height: calc(100vh - 88px);
+  box-sizing: border-box;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: #0d1324ee;
+  border: 1px solid #fff3;
+  border-radius: 6px;
+  text-shadow: none;
+}
+
+.side-panel h2 {
+  margin: 0 0 10px;
+  font-size: 1.125rem;
+}
+
+.side-panel h3 {
+  margin: 12px 0 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.side-panel > button {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.options button {
+  padding: 7px 10px;
+}
+
+.options .swatch {
+  min-width: 36px;
+  height: 34px;
+  padding: 0 7px;
+}
+
+.room {
+  z-index: 1;
+}
+
+.room-code {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 1.5rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.seat {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  overflow: hidden;
+}
+
+.seat b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-role,
+.seat small {
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.toasts {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: #0d1324ee;
+  border: 1px solid #fff3;
+  border-radius: 4px;
+  font-size: 0.9375rem;
+  text-shadow: none;
+}
+
+.notice {
+  position: absolute;
+  top: 46%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.action-bar {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.action-row {
+  display: flex;
+  gap: 6px;
+  touch-action: none;
+}
+
+.action-row button {
+  min-width: 44px;
+  min-height: 42px;
+  user-select: none;
+}
+
+.touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-steer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 42%;
+  height: 62%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-steer::before,
+.touch-knob {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  height: 66px;
+  margin-left: -95px;
+  width: 190px;
+  box-sizing: border-box;
+  border: 2px solid #fff5;
+  border-radius: 40px;
+  background: #0b102066;
+}
+
+.touch-knob {
+  width: 66px;
+  margin-left: -33px;
+  background: #ffb347aa;
+}
+
+.touch-pedals {
+  position: absolute;
+  right: 14px;
+  bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, 84px);
+  gap: 12px;
+}
+
+.touch-button {
+  display: grid;
+  place-items: center;
+  height: 78px;
+  pointer-events: auto;
+  touch-action: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: #0b102088;
+  border: 2px solid #fff6;
+  border-radius: 14px;
+}
+
+.touch-button.held {
+  background: #ffb347cc;
+}
+
+.touch-button.nitro {
+  border-color: #18d5ff;
+}
+
+.touch-bar {
+  position: absolute;
+  top: 60px;
+  right: 14px;
+  display: flex;
+  gap: 6px;
+}
+
+.touch-bar button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.125rem;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .help {
     display: none;
   }
-  .touch-notice {
-    display: block;
+  .buttons {
+    top: 10px;
+    right: 14px;
+  }
+  .total {
+    top: 12px;
+    left: 14px;
+    font-size: 1rem;
+  }
+  .wanted {
+    top: 38px;
+    left: 14px;
+  }
+  .mini-map {
+    left: 14px;
+    top: 84px;
+    bottom: auto;
+    width: 104px;
+    height: 104px;
+  }
+  .dashboard {
+    left: 130px;
+    right: auto;
+    top: 84px;
+    bottom: auto;
+    width: 104px;
+  }
+  .speed {
+    font-size: 2.5rem;
+  }
+  .bar-label {
+    display: none;
+  }
+  .speedometer {
+    justify-content: flex-start;
+  }
+  .nitro-bar,
+  .damage-bar {
+    margin-top: 5px;
   }
   .drift {
-    top: 20%;
+    top: 7%;
+  }
+  .drift-angle {
+    font-size: 2rem;
+  }
+  .drift-combo {
+    font-size: 1.125rem;
+  }
+  .popups {
+    top: calc(7% + 66px);
+    font-size: 0.9375rem;
+  }
+  .waypoint {
+    bottom: 108px;
+  }
+  .action-bar {
+    bottom: 96px;
+  }
+  .room {
+    top: 60px;
+    bottom: auto;
+    max-height: calc(100vh - 80px);
+    z-index: 1;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+  .touch-notice {
+    display: block;
+    top: 200px;
   }
 }

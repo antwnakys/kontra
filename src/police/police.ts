@@ -6,7 +6,7 @@ import { Heat } from './heat';
 
 /** Cars on duty and their top speed (m/s), for heat levels 0 to 5. */
 const UNITS = [1, 1, 2, 3, 4, 5];
-const SPEED = [10, 25, 29, 33, 37, 41];
+const SPEED = [0, 25, 29, 33, 37, 41];
 const SPAWN_MIN = 85;
 const SPAWN_MAX = 170;
 const SIGHT = 95;
@@ -27,7 +27,7 @@ interface Unit {
   seesPlayer: boolean;
 }
 
-/** Patrols when all is calm, hunts the player when it is not. */
+/** Waits at the kerb when all is calm, hunts the player when it is not. */
 export class Police {
   readonly heat = new Heat();
   readonly units: Unit[] = [];
@@ -84,7 +84,7 @@ export class Police {
       }
     }
     if (this.units.length >= wanted) return;
-    const place = this.findSpawn(player);
+    const place = this.findSpawn(player, level === 0);
     if (!place) return;
     this.units.push({
       car: new AiCar(this.world, 'police', 0xe8eaee, place.x, place.z, place.heading, 1200),
@@ -92,13 +92,19 @@ export class Police {
     });
   }
 
-  private findSpawn(player: Player): { x: number; z: number; heading: number } | null {
+  private findSpawn(player: Player, atKerb: boolean): { x: number; z: number; heading: number } | null {
     const { roads } = this.roads;
     const road = roads[Math.floor(Math.random() * roads.length)]!;
     if (road.width < 6.5 || road.length < 10 || !road.isClear) return null;
     const { x, z, heading } = this.roads.pointAt(road, road.length / 2);
     const away = Math.hypot(x - player.x, z - player.z);
     if (away < SPAWN_MIN || away > SPAWN_MAX) return null;
+    if (atKerb) {
+      // Only on wide streets, so that traffic can still pass.
+      if (road.width < 11) return null;
+      const side = road.width / 2 - 0.6;
+      return { x: x + Math.cos(heading) * side, z: z - Math.sin(heading) * side, heading };
+    }
     // Face the player.
     const towards = -Math.sin(heading) * (player.x - x) - Math.cos(heading) * (player.z - z) > 0;
     return { x, z, heading: towards ? heading : heading + Math.PI };
@@ -113,11 +119,15 @@ export class Police {
     }
     const { x, z } = car.pose;
     const away = Math.hypot(player.x - x, player.z - z);
-    const chasing = level > 0;
+    if (level === 0) {
+      // Parked: watching for people who drive like you.
+      car.drive(x - Math.sin(car.pose.heading), z - Math.cos(car.pose.heading), 0, 0, dt);
+      return;
+    }
     let speed = SPEED[level]!;
     let target: { x: number; z: number };
 
-    if (chasing && away < DIRECT && unit.seesPlayer) {
+    if (away < DIRECT && unit.seesPlayer) {
       // Aim where the player will be, but do not overshoot when they stand still.
       const lead = Math.min(away / 30, 0.7);
       target = { x: player.x + player.vx * lead, z: player.z + player.vz * lead };
@@ -126,16 +136,15 @@ export class Police {
       unit.routeAge = ROUTE_REFRESH;
     } else {
       unit.routeAge += dt;
-      if (unit.route.length === 0 || (chasing && unit.routeAge > ROUTE_REFRESH)) {
+      if (unit.route.length === 0 || unit.routeAge > ROUTE_REFRESH) {
         unit.routeAge = 0;
-        const goal = chasing ? player : this.randomPlace(player);
-        unit.route = this.roads.route(x, z, goal.x, goal.z);
+        unit.route = this.roads.route(x, z, player.x, player.z);
       }
       while (unit.route.length > 1 && Math.hypot(unit.route[0]!.x - x, unit.route[0]!.z - z) < 9) unit.route.shift();
       if (unit.route.length === 1 && Math.hypot(unit.route[0]!.x - x, unit.route[0]!.z - z) < 9) unit.route.length = 0;
       target = unit.route[0] ?? player;
     }
-    const isWaiting = chasing && away < ARREST_DISTANCE && player.speed < ARREST_SPEED;
+    const isWaiting = away < ARREST_DISTANCE && player.speed < ARREST_SPEED;
     car.drive(target.x, target.z, isWaiting ? 0 : speed, 9 + level, dt);
 
     unit.stuck = !isWaiting && car.spinning <= 0 && Math.abs(car.speed) < 1.5 ? unit.stuck + dt : 0;
@@ -143,16 +152,6 @@ export class Police {
       unit.stuck = 0;
       unit.backing = 1.1;
     }
-  }
-
-  private randomPlace(near: Player): { x: number; z: number } {
-    const { roads } = this.roads;
-    for (let i = 0; i < 20; i++) {
-      const road = roads[Math.floor(Math.random() * roads.length)]!;
-      const place = this.roads.pointAt(road, road.length / 2);
-      if (Math.hypot(place.x - near.x, place.z - near.z) < 200) return place;
-    }
-    return near;
   }
 
   /** A straight line without a building in between. */

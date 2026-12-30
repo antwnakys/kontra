@@ -7,10 +7,12 @@ export interface Settings {
   qualityChosen: boolean;
   world: WorldName;
   muted: boolean;
+  /** Nickname for playing with friends. */
+  name: string;
 }
 
 const KEY = 'kontra.settings';
-const DEFAULTS: Settings = { quality: 'medium', qualityChosen: false, world: 'athens', muted: false };
+const DEFAULTS: Settings = { quality: 'medium', qualityChosen: false, world: 'athens', muted: false, name: '' };
 
 /** Remembered on this device only. */
 export function loadSettings(): Settings {

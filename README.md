@@ -2,7 +2,8 @@
 
 A browser game about reckless co-op driving in a stylized, night-time Athens.
 
-**Status: milestone 3.** Drifting, nitro and score in the real streets around Syntagma.
+Drift through the real streets around Syntagma, alone or with up to three
+friends in the same car.
 
 Play: <https://antwnakys.github.io/kontra/> (works after the first deployment, see below)
 
@@ -14,12 +15,49 @@ Play: <https://antwnakys.github.io/kontra/> (works after the first deployment, s
 | A / D or left / right | Left stick | Steer |
 | Space | A / Cross | Handbrake |
 | Shift | B / Circle or right bumper | Nitro (refills while drifting) |
-| R | Start | Back onto the road |
+| R | Start | Repair and back onto the road |
+| N | | Map; click to set a waypoint |
+| B / G | | Radio / horn |
+| P | | Friends and seats |
+| 1 to 6 | | Emotes (with friends) |
+| Esc | | Menu |
 | C | | Camera: behind, inside, photo mode (drag to look around) |
 | M | | Sound on / off |
 | F1 | | Handling sliders |
 
-A keyboard or gamepad is required for now.
+Phones and tablets show touch controls.
+
+## Playing with friends
+
+One player makes a room and sends the invite link. Everybody sits in the same car:
+
+| Seat | Job |
+| --- | --- |
+| Driver | Drives |
+| Co-driver | Map, waypoints, police positions |
+| Rear seats | Nitro, radio, horn |
+
+Jobs of empty seats go to the driver. Click a seat in the friends panel to move,
+or to ask its owner to swap. If the driver leaves, whoever has been in the car
+longest takes the wheel.
+
+This needs a free [Supabase](https://supabase.com) project, set up once:
+
+1. Create a project. No tables are needed.
+2. Under **Project Settings > API Keys**, copy the **publishable** key, and copy
+   the project URL. Never use a secret or `service_role` key.
+3. Under **Realtime > Settings**, check that public access to channels is allowed.
+4. On GitHub, open **Settings > Secrets and variables > Actions > Variables** and
+   add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+5. Run the workflow again. For your own computer, copy `.env.example` to `.env`
+   and fill in the same two values.
+
+Without these the game works solo. To try rooms without Supabase, open two tabs
+with `?net=local`; keep both visible, because browsers pause hidden tabs.
+
+Rooms have no password: whoever has the code can join. The driver sends about
+20 messages per second, so a full car comes close to the limit of Supabase's
+free plan. Check its current limits before inviting many groups at once.
 
 ## Tuning the handling
 
@@ -83,16 +121,19 @@ plain files. Add `?map=track` to the address for the flat test track.
 | --- | --- |
 | `src/main.ts` | Starts the game |
 | `src/physics/` | Rapier setup and the fixed time step |
-| `src/car/` | `config.ts` (handling numbers), `vehicle.ts` (forces), `drift.ts` (rear grip), `nitro.ts`, `model.ts` (looks), `lights.ts`, bolt-on parts |
+| `src/car/` | `config.ts` (handling numbers), `vehicle.ts` (forces), `drift.ts` (rear grip), `nitro.ts`, `model.ts` (looks), `dents.ts`, `appearance.ts`, bolt-on parts |
 | `src/game.ts` | Everything that exists while you drive |
+| `src/play/` | The rules while driving, the car state everybody sees, the people in the car |
+| `src/net/` | Rooms, seats, messages, Supabase connection |
+| `src/traffic/`, `src/police/` | Cars that drive themselves |
 | `src/render/` | Tone mapping, bloom, quality levels |
 | `src/world/` | Athens (`athens/`), test track, sky, lighting, street furniture |
 | `src/camera/` | Chase, cockpit and photo camera |
-| `src/input/` | Keyboard and gamepad, smoothed into driver controls |
+| `src/input/` | Keyboard, gamepad and touch, smoothed into driver controls |
 | `src/effects/` | Tyre smoke and skid marks |
-| `src/audio/` | Engine, tyre and nitro sound, generated live |
-| `src/score/` | Drift score and combo |
-| `src/ui/` | Greek text, HUD, handling sliders, credits |
+| `src/audio/` | Engine, tyres, siren, horn and radio, generated live |
+| `src/score/` | Drift, near misses, jumps and combo |
+| `src/ui/` | Greek text, HUD, menus, garage, map, handling sliders, credits |
 | `public/models/` | The finished car model |
 | `scripts/` | Tools that prepare the car model and the map |
 | `tests/` | Automatic checks |

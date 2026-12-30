@@ -75,6 +75,17 @@ export class CameraRig {
     this.snap();
   }
 
+  /** Where the player looks inside the car, for the heads that friends see. */
+  get lookAngles(): [yaw: number, pitch: number] {
+    return this.mode === 'cockpit' ? [this.look.yaw, this.look.pitch] : [0, 0];
+  }
+
+  /** Slowly circles the car, for the menu. */
+  set showcase(on: boolean) {
+    this.orbit.autoRotate = on;
+    this.orbit.autoRotateSpeed = 0.9;
+  }
+
   snap(): void {
     this.chase.snap();
   }
@@ -83,10 +94,7 @@ export class CameraRig {
     const { position, rotation } = target;
     if (this.mode === 'chase') {
       this.chase.update(target, dt);
-      // Come closer instead of looking through a wall.
-      this.eye.copy(position).y += 0.7;
-      const share = this.clearShare(this.eye, this.camera.position);
-      if (share < 1) this.camera.position.lerpVectors(this.eye, this.camera.position, Math.max(share - 0.06, 0.15));
+      this.stayOutOfWalls(position);
     } else if (this.mode === 'photo') {
       // Travel with the car while the player looks around it.
       this.camera.position.add(position).sub(this.lastPosition);
@@ -94,6 +102,7 @@ export class CameraRig {
       this.orbit.target.copy(position).y -= 0.1;
       this.orbit.update(dt);
       this.camera.position.y = Math.max(this.camera.position.y, position.y - 0.55);
+      this.stayOutOfWalls(position);
     } else {
       // The driver's view returns to the road; passengers may keep looking around.
       if (this.seat === 0 && !this.look.dragging) {
@@ -107,5 +116,12 @@ export class CameraRig {
       this.camera.fov = 74 + fast * fast * 10 + (target.nitro ? 4 : 0);
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  /** Comes closer instead of looking through a wall. */
+  private stayOutOfWalls(car: Vector3): void {
+    this.eye.copy(car).y += 0.7;
+    const share = this.clearShare(this.eye, this.camera.position);
+    if (share < 1) this.camera.position.lerpVectors(this.eye, this.camera.position, Math.max(share - 0.06, 0.15));
   }
 }

@@ -1,7 +1,7 @@
 # Credits
 
-Everything not listed here (track, textures, bolt-on car parts, code) is
-original and made in code. No external sound or music is used so far.
+Everything not listed here (buildings, street furniture, traffic, textures,
+bolt-on car parts, sounds, music, code) is original and made in code.
 
 ## Models
 
@@ -29,6 +29,7 @@ This file is itself available under the ODbL.
 | --- | --- | --- |
 | [Three.js](https://threejs.org) | 3D graphics | MIT |
 | [Rapier](https://rapier.rs) | Physics | Apache-2.0 |
+| [supabase-js](https://github.com/supabase/supabase-js) | Playing with friends | MIT |
 
 Every third-party asset added later must be listed here with its author, source
 and license.

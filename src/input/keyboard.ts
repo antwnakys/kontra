@@ -4,17 +4,19 @@ import type { DriverControls } from './controls';
 // keeps working when the keyboard layout is set to Greek.
 const DRIVING_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'KeyG', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
 ]);
 
 export class Keyboard {
   private readonly held = new Set<string>();
 
   /** `actions` run once per key press, e.g. { KeyR: () => reset() }. */
-  constructor(target: Window, actions: Record<string, () => void>) {
+  constructor(target: Window, actions: Record<string, () => void>, private readonly isPlaying: () => boolean) {
     target.addEventListener('keydown', (event) => {
       // Leave browser shortcuts such as Ctrl+R alone.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // In menus and forms the keyboard belongs to the page.
+      if (!this.isPlaying() || document.querySelector('dialog[open]')) return;
       const action = actions[event.code];
       if (!action && !DRIVING_KEYS.has(event.code)) return;
       event.preventDefault();
@@ -39,7 +41,7 @@ export class Keyboard {
     };
   }
 
-  private isHeld(...codes: string[]): boolean {
+  isHeld(...codes: string[]): boolean {
     return codes.some((code) => this.held.has(code));
   }
 }

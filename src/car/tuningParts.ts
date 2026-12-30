@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Exhaust, Spoiler } from './appearance';
 
 /** Everything the car model does not have itself: bolt-on parts made in code. */
 export interface TuningParts {
@@ -7,11 +8,13 @@ export interface TuningParts {
   bodyParts: THREE.Group;
   /** Coloured glow on the road below the car. */
   underglow: THREE.Mesh;
+  setSpoiler(spoiler: Spoiler): void;
+  setExhaust(exhaust: Exhaust): void;
+  setNeon(color: number | null): void;
+  setSoundSystem(size: number): void;
   /** Soft darkness where the car meets the road. */
   contactShadow: THREE.Mesh;
 }
-
-const NEON_COLOR = 0x18d5ff;
 
 export function createTuningParts(): TuningParts {
   const group = new THREE.Group();
@@ -23,23 +26,56 @@ export function createTuningParts(): TuningParts {
   const steel = new THREE.MeshStandardMaterial({
     color: 0xc4c8d0, roughness: 0.18, metalness: 1, side: THREE.DoubleSide,
   });
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
+  /** Makes a function that adds meshes to one group, so that groups can be switched on and off. */
+  const addTo = (target: THREE.Group): Add => (geometry, material) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = material === carbon;
-    bodyParts.add(mesh);
+    target.add(mesh);
     return mesh;
   };
+  const createPart = (build: (add: Add) => void) => {
+    const part = new THREE.Group();
+    build(addTo(part));
+    bodyParts.add(part);
+    return part;
+  };
 
-  addWing(add, carbon);
+  const add = addTo(bodyParts);
   addDiffuser(add, carbon);
-  addExhausts(add, steel);
   addSplitter(add, carbon);
   addPlate(add);
+  const spoilers = {
+    none: createPart(() => {}),
+    lip: createPart((part) => addLip(part, carbon)),
+    wing: createPart((part) => addWing(part, carbon)),
+  };
+  const burnt = steel.clone();
+  burnt.color.set(0x7d8fd6);
+  const exhausts = {
+    twin: createPart((part) => addExhausts(part, steel, [-0.375, 0.375], 1)),
+    quad: createPart((part) => addExhausts(part, steel, [-0.44, -0.31, 0.31, 0.44], 0.92)),
+    titanium: createPart((part) => addExhausts(part, burnt, [-0.375, 0.375], 1.35)),
+  };
+  const speakers = [1, 2, 3].map((size) => {
+    const part = createSpeakers(size, carbon);
+    group.add(part);
+    return part;
+  });
 
   const underglow = createUnderglow();
   const contactShadow = createContactShadow();
   group.add(contactShadow, underglow);
-  return { group, bodyParts, underglow, contactShadow };
+  const neon = (underglow.material as THREE.ShaderMaterial).uniforms.color!.value as THREE.Color;
+  const showOnly = <T extends string>(parts: Record<T, THREE.Group>, chosen: T) => {
+    for (const name of Object.keys(parts) as T[]) parts[name].visible = name === chosen;
+  };
+  return {
+    group, bodyParts, underglow, contactShadow,
+    setSpoiler: (spoiler) => showOnly(spoilers, spoiler),
+    setExhaust: (exhaust) => showOnly(exhausts, exhaust),
+    setNeon: (color) => neon.set(color ?? 0x000000),
+    setSoundSystem: (size) => speakers.forEach((part, i) => (part.visible = i + 1 === size)),
+  };
 }
 
 type Add = (geometry: THREE.BufferGeometry, material: THREE.Material) => THREE.Mesh;
@@ -84,6 +120,34 @@ function addWing(add: Add, material: THREE.Material): void {
   }
 }
 
+/** A small raised edge on the boot. */
+function addLip(add: Add, material: THREE.Material): void {
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-0.66, 0.2, 1.6), new THREE.Vector3(0, 0.25, 1.82), new THREE.Vector3(0.66, 0.2, 1.6),
+  );
+  add(new THREE.TubeGeometry(curve, 24, 0.045, 8).scale(1, 1.1, 1), material);
+}
+
+/** Woofers behind the rear seats; more with every size. */
+function createSpeakers(size: number, material: THREE.Material): THREE.Group {
+  const group = new THREE.Group();
+  const cone = new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.5 });
+  const ring = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.2, 1.8) });
+  const width = size * 0.34;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.36, 0.2), material);
+  box.position.set(0, -0.02, 1.27);
+  group.add(box);
+  for (let i = 0; i < size; i++) {
+    const x = (i - (size - 1) / 2) * 0.34;
+    const woofer = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.08, 20, 1, true).rotateX(Math.PI / 2), cone);
+    woofer.position.set(x, -0.02, 1.17);
+    const light = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.01, 6, 28), ring);
+    light.position.set(x, -0.02, 1.165);
+    group.add(woofer, light);
+  }
+  return group;
+}
+
 /** Upright fins under the rear bumper. */
 function addDiffuser(add: Add, material: THREE.Material): void {
   add(new THREE.BoxGeometry(1.1, 0.025, 0.4).rotateX(-0.22), material).position.set(0, -0.555, 1.68);
@@ -98,15 +162,15 @@ function addDiffuser(add: Add, material: THREE.Material): void {
   }
 }
 
-/** Two hollow pipes with a rolled lip. */
-function addExhausts(add: Add, material: THREE.Material): void {
+/** Hollow pipes with a rolled lip. */
+function addExhausts(add: Add, material: THREE.Material, places: number[], size: number): void {
   const outline = [
     [0.045, 0], [0.058, 0.01], [0.062, 0.22], [0.06, 0.232], [0.052, 0.226], [0.048, 0.02],
   ].map(([radius, length]) => new THREE.Vector2(radius, length));
   const inside = new THREE.MeshBasicMaterial({ color: 0x020202 });
-  for (const x of [-0.375, 0.375]) {
-    add(new THREE.LatheGeometry(outline, 28).rotateX(Math.PI / 2), material).position.set(x, -0.43, 1.7);
-    add(new THREE.CircleGeometry(0.05, 20), inside).position.set(x, -0.43, 1.8);
+  for (const x of places) {
+    add(new THREE.LatheGeometry(outline, 24).scale(size, 1, size).rotateX(Math.PI / 2), material).position.set(x, -0.43, 1.7);
+    add(new THREE.CircleGeometry(0.05 * size, 20), inside).position.set(x, -0.43, 1.8);
   }
 }
 
@@ -182,7 +246,7 @@ function createUnderglow(): THREE.Mesh {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { color: { value: new THREE.Color(NEON_COLOR) } },
+      uniforms: { color: { value: new THREE.Color() } },
       vertexShader: `
         varying vec2 place;
         void main() {

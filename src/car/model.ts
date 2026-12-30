@@ -3,10 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Dashboard } from './dashboard';
 import { Dents } from './dents';
-import type { LightState } from './lights';
 import { addSurfaceParts, type SurfaceParts } from './surfaceParts';
 import { createTuningParts, type TuningParts } from './tuningParts';
-import type { Vehicle } from './vehicle';
+import type { CarFrame } from '../play/carFrame';
+import type { Appearance, Finish } from './appearance';
+import type { CarConfig } from './config';
 
 /** How far the steering wheel turns compared to the front wheels. */
 const STEERING_RATIO = 4;
@@ -31,6 +32,10 @@ export class CarModel {
   private readonly steeringWheel: THREE.Object3D;
   private readonly steeringRest: THREE.Quaternion;
   private readonly turn = new THREE.Quaternion();
+  private readonly paint: THREE.MeshPhysicalMaterial;
+  private readonly rim: THREE.MeshStandardMaterial;
+  /** How far the wheels have rolled, in radians. */
+  private spin = 0;
   private readonly taillight: THREE.MeshStandardMaterial;
   private readonly surface: SurfaceParts;
   private readonly tuning: TuningParts;
@@ -46,6 +51,8 @@ export class CarModel {
   private constructor(scene: THREE.Group) {
     const materials = prepareMaterials(scene);
     this.taillight = requireMaterial(materials, 'taillight');
+    this.paint = requireMaterial(materials, 'paint') as THREE.MeshPhysicalMaterial;
+    this.rim = requireMaterial(materials, 'rimDark');
     requireMaterial(materials, 'headlight').emissiveIntensity = 3;
 
     this.steeringWheel = requireObject(scene, 'steeringWheel');
@@ -72,30 +79,47 @@ export class CarModel {
     this.addHeadlightBeam();
   }
 
-  /** Copies the physics state onto the meshes. */
-  update(vehicle: Vehicle, alpha: number, lights: LightState): void {
-    vehicle.interpolatePose(alpha, this.root.position, this.root.quaternion);
+  /** Moves the car and all its parts to where the frame says. */
+  update(frame: CarFrame, config: CarConfig, dt: number): void {
+    this.root.position.copy(frame.position);
+    this.root.quaternion.copy(frame.rotation);
+    this.spin += (frame.forwardSpeed / config.wheelRadius) * dt;
     let lowest = 0;
-    vehicle.wheels.forEach((state, i) => {
-      const { hub, rolling } = this.wheels[i]!;
-      hub.position.copy(state.mount);
-      hub.position.y -= state.suspensionLength;
-      hub.rotation.y = state.isFront ? -vehicle.steerAngle : 0;
-      rolling.rotation.x = -state.spin;
+    this.wheels.forEach(({ hub, rolling }, i) => {
+      const isFront = i < 2;
+      const side = i % 2 === 0 ? -1 : 1;
+      hub.position.set(
+        side * (isFront ? config.wheelXFront : config.wheelXRear),
+        config.suspensionTopY - frame.suspension[i]!,
+        isFront ? -config.axleZ : config.axleZ,
+      );
+      hub.rotation.y = isFront ? -frame.steerAngle : 0;
+      rolling.rotation.x = -this.spin;
       lowest = Math.min(lowest, hub.position.y);
     });
     // The column points at the driver, so the wheel turns around its own axis.
-    this.turn.setFromAxisAngle(STEERING_AXIS, vehicle.steerAngle * STEERING_RATIO);
+    this.turn.setFromAxisAngle(STEERING_AXIS, frame.steerAngle * STEERING_RATIO);
     this.steeringWheel.quaternion.copy(this.steeringRest).premultiply(this.turn);
 
-    this.taillight.emissiveIntensity = lights.braking ? 4 : 0.6;
-    this.surface.rearLights.emissiveIntensity = lights.braking ? 4 : 0.35;
-    this.surface.reverseLights.emissive.setScalar(lights.reversing ? 1.5 : 0);
+    this.taillight.emissiveIntensity = frame.braking ? 2 : 0.5;
+    this.surface.rearLights.emissiveIntensity = frame.braking ? 2 : 0.3;
+    this.surface.reverseLights.emissive.setScalar(frame.reversing ? 1.5 : 0);
     // Light on the road only makes sense while the car is close to the road.
     const { underglow, contactShadow } = this.tuning;
-    underglow.visible = contactShadow.visible = vehicle.wheels.some((wheel) => wheel.grounded);
-    underglow.position.y = lowest - vehicle.config.wheelRadius + 0.036;
+    underglow.visible = contactShadow.visible = frame.grounded;
+    underglow.position.y = lowest - config.wheelRadius + 0.036;
     contactShadow.position.y = underglow.position.y - 0.006;
+    this.dashboard.show(Math.round(frame.speed * 3.6));
+  }
+
+  setAppearance({ paint, finish, rims, exhaust, spoiler, neon, soundSystem }: Appearance): void {
+    this.paint.color.set(paint);
+    Object.assign(this.paint, FINISHES[finish]);
+    this.rim.color.set(rims);
+    this.tuning.setExhaust(exhaust);
+    this.tuning.setSpoiler(spoiler);
+    this.tuning.setNeon(neon);
+    this.tuning.setSoundSystem(soundSystem);
   }
 
   /** Bends the bodywork. The direction is in the car's own space. */
@@ -107,11 +131,6 @@ export class CarModel {
     this.dents.repair();
   }
 
-  /** Shows the real speed on the screen behind the steering wheel. */
-  setDashboard(speed: number): void {
-    this.dashboard.show(Math.round(speed * 3.6));
-  }
-
   private addHeadlightBeam(): void {
     const beam = new THREE.SpotLight(0xffeccc, 420, 75, 0.52, 0.75, 1.5);
     beam.position.set(0, 0.1, -2.2);
@@ -119,6 +138,12 @@ export class CarModel {
     this.root.add(beam, beam.target);
   }
 }
+
+const FINISHES: Record<Finish, Partial<THREE.MeshPhysicalMaterial>> = {
+  gloss: { metalness: 0.35, roughness: 0.34, clearcoat: 1 },
+  metallic: { metalness: 0.85, roughness: 0.28, clearcoat: 1 },
+  matte: { metalness: 0.1, roughness: 0.75, clearcoat: 0 },
+};
 
 /** From the steering wheel towards the driver. */
 const STEERING_AXIS = new THREE.Vector3(0, 0.36, 0.93).normalize();

@@ -1,28 +1,20 @@
-import type { Score, ScoreEvent } from '../score/score';
+import type { CarFrame } from '../play/carFrame';
+import type { ScoreEvent } from '../score/score';
 import { element } from './element';
 import { strings } from './strings';
 import './style.css';
 
-export interface HudState {
-  speed: number;
-  nitro: number;
-  drifting: boolean;
-  slipAngle: number;
-  score: Score;
-  damage: number;
-  heat: number;
-  /** 0..1 while hiding from the police. */
-  escaping: number;
-  /** 0..1 while being arrested. */
-  arrest: number;
-  /** Metres to the waypoint, and its direction seen from the camera; null without one. */
-  waypoint: { distance: number; angle: number } | null;
+/** Metres to the waypoint, and its direction seen from the camera. */
+export interface WaypointHint {
+  distance: number;
+  angle: number;
 }
 
 export interface HudActions {
   toggleMute: () => void;
   openCredits: () => void;
-  openSettings: () => void;
+  openMenu: () => void;
+  openRoom: () => void;
 }
 
 const numbers = new Intl.NumberFormat('el-GR');
@@ -45,6 +37,9 @@ export class Hud {
   private readonly arrow = element('span', 'waypoint-arrow', '▲');
   private readonly distance = element('span', '');
   private readonly help = element('dl', 'help');
+  private readonly gameParts: HTMLElement[] = [];
+  private room!: HTMLElement;
+  private readonly notice = element('div', 'notice');
   private bannerTimer = 0;
   private readonly total = element('div', 'total');
   private readonly mute = element('button', '');
@@ -73,9 +68,7 @@ export class Hud {
 
     this.drift.append(this.angle, this.combo);
 
-    for (const [key, action] of strings.controls) {
-      this.help.append(element('dt', '', key), element('dd', '', action));
-    }
+    this.setPassenger(false);
     this.hideHelpLater();
     this.showMuted(muted);
     this.mute.addEventListener('click', () => {
@@ -91,10 +84,13 @@ export class Hud {
       });
       return button;
     };
+    this.room = createButton(strings.room.title, actions.openRoom);
+    this.room.hidden = true;
     const buttons = element('nav', 'buttons');
     buttons.append(
       this.mute,
-      createButton(strings.settings.title, actions.openSettings),
+      this.room,
+      createButton(strings.menu.menu, actions.openMenu),
       createButton(strings.credits.button, actions.openCredits),
     );
 
@@ -105,10 +101,33 @@ export class Hud {
     mapCredit.rel = 'noopener';
     this.root.append(mapCredit);
 
-    // Shown by CSS instead of the key list on devices without a mouse.
-    const notice = element('p', 'touch-notice', strings.keyboardNeeded);
+    // Shown by CSS on phones that are held upright.
+    const notice = element('p', 'touch-notice', strings.rotate);
+    this.gameParts.push(dashboard, this.total, this.drift, this.wanted, this.popups, this.waypoint, this.help, notice);
     this.root.append(
-      dashboard, this.total, this.drift, this.wanted, this.popups, this.banner, this.waypoint, this.help, buttons, notice,
+      dashboard, this.total, this.drift, this.wanted, this.popups, this.banner, this.notice, this.waypoint, this.help, buttons, notice,
+    );
+  }
+
+  /** The menu and the garage show the car without numbers around it. */
+  setPlaying(playing: boolean): void {
+    for (const part of this.gameParts) part.classList.toggle('off', !playing);
+  }
+
+  /** A quiet line that stays as long as it is true. */
+  setNotice(text: string): void {
+    setText(this.notice, text);
+  }
+
+  setInRoom(inRoom: boolean): void {
+    this.room.hidden = !inRoom;
+  }
+
+  /** Passengers have different keys. */
+  setPassenger(isPassenger: boolean): void {
+    const controls = isPassenger ? strings.passengerControls : strings.controls;
+    this.help.replaceChildren(
+      ...controls.flatMap(([key, action]) => [element('dt', '', key), element('dd', '', action)]),
     );
   }
 
@@ -138,7 +157,7 @@ export class Hud {
     this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('visible'), 2600);
   }
 
-  private showEvent({ kind, points }: ScoreEvent): void {
+  showEvent({ kind, points }: ScoreEvent): void {
     const sign = kind === 'lost' ? '−' : '+';
     const popup = element('div', `popup ${kind}`, `${strings.tricks[kind]} ${sign}${numbers.format(points)}`);
     this.popups.prepend(popup);
@@ -146,9 +165,8 @@ export class Hud {
     window.setTimeout(() => popup.remove(), 1800);
   }
 
-  update(state: HudState): void {
-    const { speed, nitro, drifting, slipAngle, score, damage, heat, escaping, arrest, waypoint } = state;
-    score.events.splice(0).forEach((event) => this.showEvent(event));
+  update(frame: CarFrame, waypoint: WaypointHint | null): void {
+    const { speed, nitroLevel, drifting, slipAngle, damage, heat, escaping, arrest, total, combo, multiplier } = frame;
     this.damage.style.transform = `scaleX(${damage.toFixed(2)})`;
     this.wanted.classList.toggle('visible', heat > 0);
     setText(this.wantedText, arrest > 0.1 ? strings.arrest : escaping > 0.15 ? strings.hiding : strings.wanted);
@@ -161,13 +179,13 @@ export class Hud {
     }
 
     setText(this.speed, String(Math.round(speed * 3.6)));
-    this.nitro.style.transform = `scaleX(${nitro.toFixed(3)})`;
-    setText(this.total, `${strings.points}: ${numbers.format(score.total)}`);
-    this.drift.classList.toggle('visible', score.combo >= 1);
-    if (score.combo < 1) return;
+    this.nitro.style.transform = `scaleX(${nitroLevel.toFixed(3)})`;
+    setText(this.total, `${strings.points}: ${numbers.format(total)}`);
+    this.drift.classList.toggle('visible', combo >= 1);
+    if (combo < 1) return;
     const degrees = drifting ? Math.round((Math.abs(slipAngle) * 180) / Math.PI) : 0;
     setText(this.angle, `${degrees}°`);
-    setText(this.combo, `${numbers.format(Math.round(score.combo))}  ×${score.multiplier}`);
+    setText(this.combo, `${numbers.format(Math.round(combo))}  ×${multiplier}`);
   }
 }
 

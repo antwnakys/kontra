@@ -60,6 +60,10 @@ export class Traffic {
     for (const entry of this.cars) this.steer(entry, player, others, dt);
   }
 
+  clear(): void {
+    this.cars.splice(0).forEach(({ car }) => car.remove());
+  }
+
   private steer(entry: TrafficCar, player: Player, others: AiCar[], dt: number): void {
     const { car } = entry;
     entry.travelled += Math.max(0, car.speed) * dt;
