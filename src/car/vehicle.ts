@@ -4,7 +4,7 @@ import type { DriverControls } from '../input/controls';
 import type { CarConfig } from './config';
 
 /** Below this speed the brake pedal switches to reverse. */
-const REVERSE_THRESHOLD = 0.6;
+export const REVERSE_THRESHOLD = 0.6;
 
 export interface WheelState {
   /** Position of the wheel's suspension mount in the car's own space. */

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { ChaseCamera } from './camera/chaseCamera';
 import { defaultCarConfig } from './car/config';
+import { lightState } from './car/lights';
 import { CarModel } from './car/model';
 import { Vehicle } from './car/vehicle';
 import { Keyboard } from './input/keyboard';
 import { Simulation } from './physics/simulation';
 import { Hud } from './ui/hud';
+import { createNightEnvironment } from './world/environment';
 import { createLighting } from './world/lighting';
 import { createTrackColliders, createTrackVisuals, TRACK_SPAWN } from './world/testTrack';
 
@@ -16,14 +18,15 @@ async function start(hud: Hud): Promise<void> {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
 
-  const simulation = await Simulation.create();
+  // Both downloads run at the same time.
+  const [simulation, carModel] = await Promise.all([Simulation.create(), CarModel.load()]);
   createTrackColliders(simulation.world);
   const vehicle = new Vehicle(simulation.world, defaultCarConfig, TRACK_SPAWN);
 
   const scene = new THREE.Scene();
+  scene.environment = createNightEnvironment(renderer);
   const lighting = createLighting(scene);
   createTrackVisuals(scene);
-  const carModel = new CarModel(defaultCarConfig);
   scene.add(carModel.root);
 
   const keyboard = new Keyboard(window);
@@ -52,7 +55,7 @@ async function start(hud: Hud): Promise<void> {
       () => vehicle.capturePose(),
     );
 
-    carModel.update(vehicle, alpha);
+    carModel.update(vehicle, alpha, lightState(controls, vehicle.forwardSpeed));
     lighting.follow(carModel.root.position);
     chase.update(carModel.root.position, carModel.root.quaternion, frameTime);
     hud.setSpeed(vehicle.forwardSpeed);
